@@ -1,0 +1,172 @@
+powershell -NoProfile -Command "Get-ChildItem . | Unblock-File"
+powershell -NoProfile -ExecutionPolicy Bypass -File .\wsl-create.ps1
+
+
+
+
+
+
+powershell -NoProfile -ExecutionPolicy Bypass -File .\wsl-create.ps1 -Yes
+powershell -NoProfile -ExecutionPolicy Bypass -File .\wsl-destroy.ps1 -SkipBackup
+
+
+
+
+
+
+
+
+
+
+Here are the commands. Run them in any PowerShell or Command Prompt window.
+
+**Start and enter the box**
+```
+wsl -d caelevate-t3
+```
+This boots the box if it's stopped and opens a shell as the `dev` user. PostgreSQL and Valkey start automatically, because systemd is on. Type `exit` to leave the shell.
+
+**Stop it**
+- Stop only this box: `wsl --terminate caelevate-t3`
+- Stop all of WSL and free the memory: `wsl --shutdown`
+
+**Check whether it's running**
+```
+wsl --list --verbose
+```
+The state column shows Running or Stopped.
+
+**Run one command without entering**
+```
+wsl -d caelevate-t3 -- bash -c "systemctl is-active postgresql"
+```
+
+**Check the services from inside the box**
+```
+systemctl status valkey
+```
+If the Valkey one isn't found, try `valkey-server` instead.
+
+**Keeping it running in the background:** WSL shuts the box down after you close every window and it sits idle, so its services stop too. If you want the database and API to stay up while you work in your IDE, leave a window open, or run this in a minimized one:
+```
+wsl -d caelevate-t3 --exec sleep infinity
+```
+
+You can use `wsl --shutdown` as your end-of-day switch. Everything stored inside the box is kept, and it only frees the RAM.
+
+Did the destroy and create steps run? Send me the output when you have it.
+
+
+Here is everything grouped by where you type it. All Postgres and Valkey commands run **inside the box** (`wsl -d caelevate-t3`), where your `dev` user has `sudo`.
+
+## 1. WSL commands (Windows, cmd or PowerShell)
+
+```
+wsl --list --verbose                      # what exists, and Running or Stopped
+wsl --list --online                       # distros available to install
+wsl -d caelevate-t3                       # start the box and open a shell
+wsl -d caelevate-t3 -u root               # same, as root
+wsl -d caelevate-t3 --exec <command>      # run one command without entering
+wsl --terminate caelevate-t3              # stop just this box
+wsl --shutdown                            # stop all WSL and free the RAM
+wsl --status                              # WSL settings and version info
+wsl --version                             # WSL version numbers
+wsl --update                              # update WSL itself
+wsl --export caelevate-t3 D:\wsl-backups\clean.tar            # backup the whole box
+wsl --import caelevate-t3 <install-folder> <backup.tar>       # restore a backup
+.\wsl-create.ps1 -Yes                     # build the box
+.\wsl-destroy.ps1                         # remove it (add -SkipBackup to skip the backup)
+```
+
+Inside the box, `exit` leaves the shell. To see the box's files in Windows Explorer, open `\\wsl.localhost\caelevate-t3`, or type `explorer.exe .` inside the box. Don't use `wsl --unregister` yourself. Use `wsl-destroy.ps1`, which backs up and restores your settings.
+
+## 2. Services and health (inside the box)
+
+```
+systemctl is-active postgresql valkey
+sudo systemctl status postgresql          # also: valkey
+sudo systemctl start|stop|restart postgresql
+sudo systemctl reload postgresql          # re-read config without dropping connections
+sudo systemctl enable|disable postgresql  # start at box boot, or not
+sudo journalctl -u valkey -n 50 --no-pager
+sudo tail -f /var/log/postgresql/postgresql-18-main.log
+free -m                                   # memory
+nproc                                     # CPUs
+df -h                                     # disk
+ps aux --sort=-%mem | head                # biggest memory users
+```
+
+## 3. PostgreSQL
+
+**First-time setup (once):**
+```
+sudo -u postgres psql -c "CREATE ROLE caelevate_app LOGIN PASSWORD 'Ayan_2004';"
+sudo -u postgres psql -c "CREATE DATABASE caelevate OWNER caelevate_app;"
+```
+
+**Connect:**
+```
+sudo -u postgres psql                                      # admin shell
+psql -h 127.0.0.1 -U caelevate_app -d caelevate            # as the app user
+```
+App connection string: `postgresql://caelevate_app:PASSWORD@127.0.0.1:5432/caelevate`
+
+**Inside psql:**
+```
+\l              list databases            \c caelevate    switch database
+\dt             list tables               \d tablename    describe a table
+\du             list roles                \dn             list schemas
+\x              toggle expanded output    \timing         show query time
+\i file.sql     run a file                \q              quit
+```
+
+**Checks and settings:**
+```
+select version();
+show shared_buffers;   show max_connections;   show config_file;
+select count(*) from pg_stat_activity;                      -- open connections
+select pg_size_pretty(pg_database_size('caelevate'));       -- database size
+select pg_reload_conf();                                    -- reload config
+```
+Config files are `/etc/postgresql/18/main/postgresql.conf`, `conf.d/99-t3micro.conf` (our tuning) and `pg_hba.conf`.
+
+**Backup and restore:**
+```
+pg_dump -h 127.0.0.1 -U caelevate_app -Fc caelevate > caelevate.dump
+pg_restore -h 127.0.0.1 -U caelevate_app -d caelevate --clean --if-exists caelevate.dump
+pg_dump -h 127.0.0.1 -U caelevate_app caelevate > caelevate.sql    # plain SQL version
+psql -h 127.0.0.1 -U caelevate_app -d caelevate -f caelevate.sql
+```
+
+**Admin:**
+```
+ALTER ROLE caelevate_app PASSWORD 'new-password';
+DROP DATABASE caelevate;       -- deletes everything in it, be careful
+```
+Later, for row-level security, we'll use two roles: one that owns the tables and runs migrations, and a limited one the app uses at runtime. I'll set that up in the schema step.
+
+## 4. Valkey
+
+**Connect:**
+```
+valkey-cli -a "$(sudo cat /etc/caelevate/valkey.pass)" --no-auth-warning
+```
+The commands below can be typed inside that shell, or added after the line above for one-off use.
+
+```
+ping                                  # expect PONG
+info memory       info clients       info stats
+dbsize                                # number of keys
+config get maxmemory                  # expect 134217728
+config get maxmemory-policy           # expect allkeys-lru
+set key value     get key     del key
+expire key 60     ttl key     type key
+zadd board 100 ayan     zrevrange board 0 9 withscores     # leaderboard example
+client list       slowlog get
+flushdb                               # deletes all keys, be careful
+```
+List keys safely from outside the shell with `valkey-cli ... --scan --pattern 't:*'`. Avoid `keys *` and `monitor` on anything busy.
+
+**Config:** the file is `/etc/valkey/valkey.conf`, and changes need `sudo systemctl restart valkey`. Settings changed with `config set` last only until the next restart. The password is in `/etc/caelevate/valkey.pass`, so don't paste it into chats or commit it to Git.
+
+I can turn this into a cheat sheet you keep in `docs/`, if you want it saved as a file. And send the Valkey results from earlier when you have them.

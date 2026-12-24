@@ -1,0 +1,11 @@
+feat: initialize project scaffolding
+
+Commit: 1
+Date: 24 December 2026
+Time: 11:00 AM IST (UTC+05:30)
+
+Changes:
+- Created the initial project structure.
+- Set up the project scaffolding and foundational configuration.
+
+-----------------------------------------------------------------------------------------------------------------------------------------

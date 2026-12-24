@@ -1,0 +1,49 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+valkey.pass
+
+# Dependencies & package managers
+node_modules/
+.pnpm-store/
+npm-debug.log*
+pnpm-debug.log*
+.pnpm-debug.log*
+
+# Build outputs & caches
+dist/
+dist-ssr/
+dev-dist/
+build/
+coverage/
+.vite/
+.eslintcache
+*.tsbuildinfo
+
+# Prisma generated client (Prisma 7 emits client into source/generated dirs)
+packages/db/generated/
+packages/db/src/generated/
+**/generated/prisma/
+
+# Graphify local knowledge graph & cache
+graphify-out/
+
+# Local dumps, backups & logs
+*.dump
+*.tar
+*.log
+
+# OS & editors
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*~
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json

@@ -1,0 +1,16 @@
+# Caddy reverse proxy for SmartScorers API (EC2 / t3.micro).
+# Replace api.example.com with your domain before enabling in production.
+
+api.example.com {
+	encode zstd gzip
+
+	# Block dotfiles and hidden paths
+	@dotfiles path_regexp ^/\.
+	respond @dotfiles 404
+
+	# Proxy API, health, SSE, and Socket.IO to the systemd-managed Node server
+	reverse_proxy 127.0.0.1:5000 {
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+	}
+}
