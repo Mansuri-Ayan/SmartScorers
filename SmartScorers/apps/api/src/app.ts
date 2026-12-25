@@ -15,7 +15,23 @@ export function createApp(): Express {
   const app = express();
 
   app.set("trust proxy", 1);
-  app.use(helmet());
+  app.use(
+    helmet({
+      strictTransportSecurity: {
+        maxAge: 31536000,
+        includeSubDomains: true,
+      },
+      frameguard: { action: "deny" },
+      referrerPolicy: { policy: "no-referrer" },
+    }),
+  );
+  app.use((_req, res, next) => {
+    res.setHeader(
+      "Permissions-Policy",
+      "camera=(self), microphone=(), geolocation=()",
+    );
+    next();
+  });
   app.use(
     cors({
       origin: env.CORS_ORIGIN,

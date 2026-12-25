@@ -1,0 +1,38 @@
+model User {
+  id              String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  instituteId     String?    @map("institute_id") @db.Uuid
+  branchId        String?    @map("branch_id") @db.Uuid
+  userType        UserType   @map("user_type")
+  firstName       String     @map("first_name") @db.VarChar(100)
+  lastName        String     @map("last_name") @db.VarChar(100)
+  email           String     @unique @db.VarChar(255)
+  phone           String?    @db.VarChar(20)
+  passwordHash    String?    @map("password_hash")
+  profileImageKey String?    @map("profile_image_key")
+  status          UserStatus @default(ACTIVE)
+  isEmailVerified Boolean    @default(false) @map("is_email_verified")
+  isPhoneVerified Boolean    @default(false) @map("is_phone_verified")
+  tokenVersion    Int        @default(0) @map("token_version")
+  lastLoginAt     DateTime?  @map("last_login_at") @db.Timestamptz(3)
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt       DateTime?  @map("deleted_at") @db.Timestamptz(3)
+
+  institute               Institute?               @relation("InstituteUsers", fields: [instituteId], references: [id], onDelete: Cascade)
+  branch                  Branch?                  @relation("UserPrimaryBranch", fields: [branchId], references: [id], onDelete: SetNull)
+  branchMemberships       UserBranch[]             @relation("UserBranchMember")
+  assignedBranches        UserBranch[]             @relation("UserBranchAssigner")
+  oauthAccounts           OAuthAccount[]           @relation("UserOAuthAccounts")
+  refreshTokens           RefreshToken[]           @relation("UserRefreshTokens")
+  userRoles               UserRole[]               @relation("UserAssignedRoles")
+  grantedUserRoles        UserRole[]               @relation("UserRoleAssigner")
+  updatedEntitlements     InstituteEntitlement[]   @relation("EntitlementUpdater")
+  updatedRolePermissions  RolePermission[]         @relation("RolePermissionUpdater")
+  permissionOverrides     UserPermissionOverride[] @relation("UserTargetOverrides")
+  grantedOverrides        UserPermissionOverride[] @relation("UserOverrideGrantor")
+  auditLogs               PermissionAuditLog[]     @relation("AuditActor")
+
+  @@index([instituteId, userType, status], map: "idx_users_institute_type_status")
+  @@index([instituteId, branchId, userType], map: "idx_users_branch_type")
+  @@map("users")
+}

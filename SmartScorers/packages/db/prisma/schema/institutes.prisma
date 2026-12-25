@@ -1,0 +1,36 @@
+model Institute {
+  id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code        String        @unique @db.VarChar(64)
+  name        String        @db.VarChar(200)
+  type        InstituteType @default(COACHING)
+  ownerName   String        @map("owner_name") @db.VarChar(150)
+  email       String        @db.VarChar(255)
+  phone       String        @db.VarChar(20)
+  address     String?
+  city        String        @db.VarChar(100)
+  state       String        @db.VarChar(100)
+  country     String        @default("India") @db.VarChar(80)
+  pincode     String        @db.VarChar(12)
+  gstNumber   String?       @map("gst_number") @db.VarChar(15)
+  status      AccountStatus @default(ACTIVE)
+  maxBranches Int           @default(1) @map("max_branches")
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt   DateTime?     @map("deleted_at") @db.Timestamptz(3)
+
+  branches                Branch[]                 @relation("InstituteBranches")
+  users                   User[]                   @relation("InstituteUsers")
+  userBranches            UserBranch[]             @relation("InstituteUserBranches")
+  oauthAccounts           OAuthAccount[]           @relation("InstituteOAuthAccounts")
+  refreshTokens           RefreshToken[]           @relation("InstituteRefreshTokens")
+  roles                   Role[]                   @relation("InstituteRoles")
+  userRoles               UserRole[]               @relation("InstituteUserRoles")
+  entitlements            InstituteEntitlement[]   @relation("InstituteEntitlements")
+  rolePermissions         RolePermission[]         @relation("InstituteRolePermissions")
+  userPermissionOverrides UserPermissionOverride[] @relation("InstituteUserOverrides")
+  permissionAuditLogs     PermissionAuditLog[]     @relation("InstituteAuditLogs")
+
+  @@index([status, deletedAt], map: "idx_institutes_status_active")
+  @@index([email], map: "idx_institutes_email")
+  @@map("institutes")
+}

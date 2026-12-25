@@ -1,0 +1,24 @@
+model UserPermissionOverride {
+  id           String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  instituteId  String?          @map("institute_id") @db.Uuid
+  userId       String           @map("user_id") @db.Uuid
+  branchId     String?          @map("branch_id") @db.Uuid
+  permissionId String           @map("permission_id") @db.Uuid
+  effect       PermissionEffect
+  reason       String?          @db.VarChar(255)
+  grantedBy    String           @map("granted_by") @db.Uuid
+  expiresAt    DateTime?        @map("expires_at") @db.Timestamptz(3)
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  institute  Institute? @relation("InstituteUserOverrides", fields: [instituteId], references: [id], onDelete: Cascade)
+  user       User       @relation("UserTargetOverrides", fields: [userId], references: [id], onDelete: Cascade)
+  branch     Branch?    @relation("BranchUserOverrides", fields: [branchId], references: [id], onDelete: Cascade)
+  permission Permission @relation("PermissionUserOverrides", fields: [permissionId], references: [id], onDelete: Cascade)
+  grantor    User       @relation("UserOverrideGrantor", fields: [grantedBy], references: [id], onDelete: Restrict)
+
+  @@unique([userId, branchId, permissionId], map: "uq_user_perm_override")
+  @@index([instituteId, userId], map: "idx_user_perm_overrides_user")
+  @@index([expiresAt], map: "idx_user_perm_overrides_expiry")
+  @@map("user_permission_overrides")
+}

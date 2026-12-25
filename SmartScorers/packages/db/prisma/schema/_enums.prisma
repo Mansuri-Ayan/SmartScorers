@@ -1,0 +1,66 @@
+enum InstituteType {
+  SCHOOL
+  COACHING
+
+  @@map("institute_type")
+}
+
+enum AccountStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+
+  @@map("account_status")
+}
+
+enum UserType {
+  SAAS_ADMIN
+  INSTITUTE
+  FACULTY
+  STUDENT
+
+  @@map("user_type")
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  LOCKED
+
+  @@map("user_status")
+}
+
+enum OAuthProvider {
+  GOOGLE
+
+  @@map("oauth_provider")
+}
+
+enum RoleScope {
+  PLATFORM
+  INSTITUTE
+  BRANCH
+  PUBLIC
+
+  @@map("role_scope")
+}
+
+enum PermissionEffect {
+  ALLOW
+  DENY
+
+  @@map("permission_effect")
+}
+
+enum AuditScope {
+  ENTITLEMENT
+  GLOBAL_ROLE
+  INSTITUTE_ROLE
+  USER_ROLE
+  USER_OVERRIDE
+  BRANCH_MEMBERSHIP
+  AUTH_SECURITY
+
+  @@map("audit_scope")
+}

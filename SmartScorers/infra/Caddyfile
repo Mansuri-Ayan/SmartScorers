@@ -16,6 +16,7 @@
 	# Global security headers (API also applies helmet; Caddy ensures static assets get them too)
 	header {
 		-Server
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"
 		Referrer-Policy "no-referrer"

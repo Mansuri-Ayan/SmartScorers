@@ -1,0 +1,20 @@
+model RolePermission {
+  id                String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  instituteId       String?          @map("institute_id") @db.Uuid
+  roleId            String           @map("role_id") @db.Uuid
+  permissionId      String           @map("permission_id") @db.Uuid
+  effect            PermissionEffect @default(ALLOW)
+  customisedByOwner Boolean          @default(false) @map("customised_by_owner")
+  updatedBy         String?          @map("updated_by") @db.Uuid
+  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  institute  Institute? @relation("InstituteRolePermissions", fields: [instituteId], references: [id], onDelete: Cascade)
+  role       Role       @relation("RolePermissionsMap", fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation("PermissionRolesMap", fields: [permissionId], references: [id], onDelete: Cascade)
+  updater    User?      @relation("RolePermissionUpdater", fields: [updatedBy], references: [id], onDelete: SetNull)
+
+  @@unique([instituteId, roleId, permissionId], map: "uq_role_permissions_inst_role_perm")
+  @@index([roleId, permissionId], map: "idx_role_permissions_role")
+  @@map("role_permissions")
+}

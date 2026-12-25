@@ -1,0 +1,27 @@
+model RefreshToken {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  instituteId    String?   @map("institute_id") @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  activeBranchId String?   @map("active_branch_id") @db.Uuid
+  familyId       String    @map("family_id") @db.Uuid
+  tokenHash      String    @unique @map("token_hash") @db.VarChar(128)
+  replacedById   String?   @map("replaced_by_id") @db.Uuid
+  deviceName     String?   @map("device_name") @db.VarChar(120)
+  userAgent      String?   @map("user_agent")
+  ipAddress      String?   @map("ip_address") @db.VarChar(45)
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt      DateTime? @map("revoked_at") @db.Timestamptz(3)
+  revokedReason  String?   @map("revoked_reason") @db.VarChar(60)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  institute    Institute?     @relation("InstituteRefreshTokens", fields: [instituteId], references: [id], onDelete: Cascade)
+  user         User           @relation("UserRefreshTokens", fields: [userId], references: [id], onDelete: Cascade)
+  activeBranch Branch?        @relation("TokenActiveBranch", fields: [activeBranchId], references: [id], onDelete: SetNull)
+  replacedBy   RefreshToken?  @relation("TokenRotationChain", fields: [replacedById], references: [id], onDelete: SetNull)
+  replaces     RefreshToken[] @relation("TokenRotationChain")
+
+  @@index([userId, revokedAt], map: "idx_refresh_tokens_user_active")
+  @@index([familyId], map: "idx_refresh_tokens_family")
+  @@index([expiresAt], map: "idx_refresh_tokens_expires")
+  @@map("refresh_tokens")
+}

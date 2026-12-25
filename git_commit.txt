@@ -53,3 +53,19 @@ Changes:
 
 -----------------------------------------------------------------------------------------------------------------------------------------
 
+
+git add -A && git commit -m "feat(auth,rbac,tenants): implement multi-tenant auth, 4-layer RBAC, RLS, and portal login UI
+
+Commit: 5
+Date: 26 December 2026
+Time: 12:58 AM IST (UTC+05:30)
+
+Changes:
+- Added security headers across infra/Caddyfile, apps/api/src/app.ts, and apps/web/public/_headers.
+- Designed 13 Auth/Tenancy/RBAC/Audit models in per-table packages/db/prisma/schema/ files and synced docs/dbdiagram.dbml.
+- Added baseline SQL migration (0001_init_auth_rbac), PostgreSQL FORCE ROW LEVEL SECURITY (0002_auth_rbac_rls), and AsyncLocalStorage tenant scope in Prisma/UnitOfWork.
+- Defined 74 granular CRUD/action permissions and 5 system roles in packages/shared with idempotent seedAccessDefaults and env-driven seedSaasAdmin; updated deploy.sh to run seed.
+- Implemented /api/v1/access (roles/permissions CRUD), /api/v1/auth (JWT, bcrypt, httpOnly refresh rotation + reuse revocation, Valkey session cache), and /api/v1/tenants (institute onboarding, branches, entitlements, audit logs).
+- Built separate portal login pages (/login, /admin/login, /institute/login, /faculty/login, /student/login, /register) and /dashboard role/permissions inspector in apps/web with Vite vendor/route code-splitting."
+
+-----------------------------------------------------------------------------------------------------------------------------------------

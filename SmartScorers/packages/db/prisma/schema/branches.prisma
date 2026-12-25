@@ -1,0 +1,29 @@
+model Branch {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  instituteId  String    @map("institute_id") @db.Uuid
+  code         String    @db.VarChar(50)
+  name         String    @db.VarChar(200)
+  email        String?   @db.VarChar(255)
+  phone        String?   @db.VarChar(20)
+  address      String?
+  city         String    @db.VarChar(100)
+  state        String    @db.VarChar(100)
+  pincode      String    @db.VarChar(12)
+  isMainBranch Boolean   @default(false) @map("is_main_branch")
+  isActive     Boolean   @default(true) @map("is_active")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  institute               Institute                @relation("InstituteBranches", fields: [instituteId], references: [id], onDelete: Cascade)
+  primaryUsers            User[]                   @relation("UserPrimaryBranch")
+  userMemberships         UserBranch[]             @relation("BranchMemberships")
+  activeRefreshTokens     RefreshToken[]           @relation("TokenActiveBranch")
+  userRoles               UserRole[]               @relation("BranchUserRoles")
+  userPermissionOverrides UserPermissionOverride[] @relation("BranchUserOverrides")
+  permissionAuditLogs     PermissionAuditLog[]     @relation("BranchAuditLogs")
+
+  @@unique([instituteId, code], map: "uq_branches_institute_code")
+  @@index([instituteId, isActive, deletedAt], map: "idx_branches_institute_active")
+  @@map("branches")
+}

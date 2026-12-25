@@ -60,6 +60,7 @@ pnpm --filter @smartscorers/web build
 
 if ls packages/db/prisma/migrations/*/migration.sql >/dev/null 2>&1; then
   pnpm --filter @smartscorers/db migrate:deploy
+  pnpm --filter @smartscorers/db seed
 else
   echo "==> No SQL migrations yet; skipping prisma migrate deploy"
 fi

@@ -1,0 +1,21 @@
+model UserBranch {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  instituteId String   @map("institute_id") @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  branchId    String   @map("branch_id") @db.Uuid
+  isPrimary   Boolean  @default(false) @map("is_primary")
+  isActive    Boolean  @default(true) @map("is_active")
+  assignedBy  String?  @map("assigned_by") @db.Uuid
+  assignedAt  DateTime @default(now()) @map("assigned_at") @db.Timestamptz(3)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  institute Institute @relation("InstituteUserBranches", fields: [instituteId], references: [id], onDelete: Cascade)
+  user      User      @relation("UserBranchMember", fields: [userId], references: [id], onDelete: Cascade)
+  branch    Branch    @relation("BranchMemberships", fields: [branchId], references: [id], onDelete: Cascade)
+  assigner  User?     @relation("UserBranchAssigner", fields: [assignedBy], references: [id], onDelete: SetNull)
+
+  @@unique([userId, branchId], map: "uq_user_branches_user_branch")
+  @@index([instituteId, branchId, isActive], map: "idx_user_branches_branch")
+  @@map("user_branches")
+}

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, Outlet, useLocation } from "react-router";
 import { fetchHealthStatus } from "@/api/health/health.api";
 import { healthKeys } from "@/api/health/health.keys";
+import { useAuthStore } from "@/store/auth.store";
 
 export function BrandMark() {
   return (
@@ -19,6 +20,7 @@ export function AppShell() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
   const isHome = location.pathname === "/";
+  const user = useAuthStore((s) => s.user);
 
   const { data: health } = useQuery({
     queryKey: healthKeys.status(),
@@ -80,6 +82,12 @@ export function AppShell() {
           </nav>
 
           <div className="hidden items-center gap-3 md:flex">
+            <Link
+              to={user ? "/dashboard" : "/login"}
+              className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-800 transition hover:border-indigo-400 hover:text-indigo-600"
+            >
+              {user ? `${user.firstName} (Role)` : "Login"}
+            </Link>
             <a
               href="/#pricing"
               className="rounded-xl bg-slate-950 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-600"
@@ -124,6 +132,13 @@ export function AppShell() {
               >
                 <span className={`h-2 w-2 rounded-full ${statusTone}`} />
                 System Status
+              </Link>
+              <Link
+                to={user ? "/dashboard" : "/login"}
+                onClick={() => setMobileOpen(false)}
+                className="py-1 font-semibold text-indigo-600"
+              >
+                {user ? `${user.firstName} (Permissions)` : "Login Portals"}
               </Link>
               <a
                 href="/#pricing"

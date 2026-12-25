@@ -1,0 +1,20 @@
+model UserRole {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  instituteId String?  @map("institute_id") @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  roleId      String   @map("role_id") @db.Uuid
+  branchId    String?  @map("branch_id") @db.Uuid
+  assignedBy  String?  @map("assigned_by") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  institute Institute? @relation("InstituteUserRoles", fields: [instituteId], references: [id], onDelete: Cascade)
+  user      User       @relation("UserAssignedRoles", fields: [userId], references: [id], onDelete: Cascade)
+  role      Role       @relation("RoleUsers", fields: [roleId], references: [id], onDelete: Restrict)
+  branch    Branch?    @relation("BranchUserRoles", fields: [branchId], references: [id], onDelete: Cascade)
+  assigner  User?      @relation("UserRoleAssigner", fields: [assignedBy], references: [id], onDelete: SetNull)
+
+  @@unique([userId, roleId, branchId], map: "uq_user_roles_user_role_branch")
+  @@index([instituteId, roleId], map: "idx_user_roles_institute_role")
+  @@map("user_roles")
+}

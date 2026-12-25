@@ -12,6 +12,7 @@
   "dependencies": {
     "@smartscorers/db": "workspace:*",
     "@smartscorers/shared": "workspace:*",
+    "bcryptjs": "^3.0.3",
     "cookie-parser": "1.4.7",
     "cors": "2.8.6",
     "dotenv": "18.0.10",
@@ -19,11 +20,13 @@
     "express-rate-limit": "8.7.6",
     "helmet": "9.0.0",
     "ioredis": "6.2.0",
+    "jose": "^6.3.1",
     "pino": "10.4.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@smartscorers/config": "workspace:*",
+    "@types/bcryptjs": "^3.0.0",
     "@types/cookie-parser": "1.4.10",
     "@types/cors": "2.8.19",
     "@types/express": "5.0.6",

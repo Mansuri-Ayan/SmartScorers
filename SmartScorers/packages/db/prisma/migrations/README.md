@@ -1,6 +1,6 @@
 # Database Migrations & Hand-Written RLS SQL
 
-Prisma manages structural DDL migrations here, but PostgreSQL Row-Level Security (RLS) policies cannot be expressed in `schema.prisma`.
+Prisma manages structural DDL migrations here, but PostgreSQL Row-Level Security (RLS) policies cannot be expressed in `prisma/schema/` files.
 
 ## Rules for Every Tenant-Scoped Table
 1. Add a hand-written SQL migration (`prisma migrate dev --create-only`) after creating tenant-scoped models.

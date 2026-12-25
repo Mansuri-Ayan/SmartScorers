@@ -1,0 +1,22 @@
+model Role {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  instituteId String?   @map("institute_id") @db.Uuid
+  scope       RoleScope @default(BRANCH)
+  code        String    @db.VarChar(64)
+  name        String    @db.VarChar(100)
+  description String?   @db.VarChar(255)
+  isSystem    Boolean   @default(false) @map("is_system")
+  isDefault   Boolean   @default(false) @map("is_default")
+  isActive    Boolean   @default(true) @map("is_active")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  institute       Institute?       @relation("InstituteRoles", fields: [instituteId], references: [id], onDelete: Cascade)
+  userRoles       UserRole[]       @relation("RoleUsers")
+  rolePermissions RolePermission[] @relation("RolePermissionsMap")
+
+  @@unique([instituteId, code], map: "uq_roles_institute_code")
+  @@index([instituteId, scope, isActive], map: "idx_roles_institute_scope")
+  @@map("roles")
+}

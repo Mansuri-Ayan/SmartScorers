@@ -163,6 +163,13 @@ echo "==> Installing Caddy"
 apt-get install -y caddy
 systemctl enable caddy >/dev/null 2>&1 || true
 
+# ---------- Tailscale (local WSL dev only, for optional Funnel HTTPS) ----------
+if [ "$IS_WSL" -eq 1 ] && ! command -v tailscale >/dev/null 2>&1; then
+  echo "==> Installing Tailscale"
+  curl -fsSL https://tailscale.com/install.sh | sh
+  systemctl enable --now tailscaled >/dev/null 2>&1 || true
+fi
+
 # ---------- Swap (real server only; WSL gets swap from .wslconfig) ----------
 if [ "$IS_WSL" -eq 0 ] && [ "$(swapon --show --noheadings | wc -l)" -eq 0 ]; then
   echo "==> Creating 1 GB swap file"

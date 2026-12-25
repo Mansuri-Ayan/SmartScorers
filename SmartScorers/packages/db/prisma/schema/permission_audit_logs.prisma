@@ -1,0 +1,25 @@
+model PermissionAuditLog {
+  id            String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  instituteId   String?    @map("institute_id") @db.Uuid
+  branchId      String?    @map("branch_id") @db.Uuid
+  actorUserId   String?    @map("actor_user_id") @db.Uuid
+  scope         AuditScope
+  action        String     @db.VarChar(64)
+  targetType    String     @map("target_type") @db.VarChar(40)
+  targetId      String?    @map("target_id") @db.Uuid
+  permissionKey String?    @map("permission_key") @db.VarChar(150)
+  oldValue      Json?      @map("old_value")
+  newValue      Json?      @map("new_value")
+  note          String?
+  ipAddress     String?    @map("ip_address") @db.VarChar(45)
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  institute Institute? @relation("InstituteAuditLogs", fields: [instituteId], references: [id], onDelete: SetNull)
+  branch    Branch?    @relation("BranchAuditLogs", fields: [branchId], references: [id], onDelete: SetNull)
+  actor     User?      @relation("AuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([instituteId, createdAt], map: "idx_audit_institute_time")
+  @@index([actorUserId, createdAt], map: "idx_audit_actor_time")
+  @@index([targetType, targetId], map: "idx_audit_target")
+  @@map("permission_audit_logs")
+}

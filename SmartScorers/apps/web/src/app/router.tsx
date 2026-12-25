@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import toast from "react-hot-toast";
 import { createBrowserRouter, Link } from "react-router";
 import type { ServiceCheckStatus } from "@smartscorers/shared";
@@ -7,6 +7,51 @@ import { fetchHealthStatus } from "@/api/health/health.api";
 import { healthKeys } from "@/api/health/health.keys";
 import { AppShell } from "@/components/layout/AppShell";
 import { env } from "@/config/env";
+
+const LazyPortalChooserView = lazy(() =>
+  import("@/features/auth/components/PortalChooserView").then((m) => ({
+    default: m.PortalChooserView,
+  })),
+);
+const LazyPortalLoginView = lazy(() =>
+  import("@/features/auth/components/PortalLoginView").then((m) => ({
+    default: m.PortalLoginView,
+  })),
+);
+const LazyRegisterStudentView = lazy(() =>
+  import("@/features/auth/components/RegisterStudentView").then((m) => ({
+    default: m.RegisterStudentView,
+  })),
+);
+const LazyRolePermissionsDashboard = lazy(() =>
+  import("@/features/auth/components/RolePermissionsDashboard").then((m) => ({
+    default: m.RolePermissionsDashboard,
+  })),
+);
+const LazyProtectedRoute = lazy(() =>
+  import("@/features/auth/components/ProtectedRoute").then((m) => ({
+    default: m.ProtectedRoute,
+  })),
+);
+const LazyGuestRoute = lazy(() =>
+  import("@/features/auth/components/GuestRoute").then((m) => ({
+    default: m.GuestRoute,
+  })),
+);
+
+function RouteFallback() {
+  return (
+    <div className="flex min-h-[50vh] items-center justify-center px-4">
+      <div className="rounded-2xl border border-slate-200 bg-white px-5 py-3 text-xs font-medium text-slate-500 shadow-xs">
+        Loading view...
+      </div>
+    </div>
+  );
+}
+
+function withRouteSuspense(node: ReactNode) {
+  return <Suspense fallback={<RouteFallback />}>{node}</Suspense>;
+}
 
 interface PreviewUnit {
   id: string;
@@ -712,6 +757,97 @@ export const router = createBrowserRouter([
     children: [
       { path: "/", element: <HomeLandingPage /> },
       { path: "/status", element: <SystemStatusPage /> },
+      {
+        path: "/login",
+        element: withRouteSuspense(
+          <LazyGuestRoute>
+            <LazyPortalChooserView />
+          </LazyGuestRoute>,
+        ),
+      },
+      {
+        path: "/register",
+        element: withRouteSuspense(
+          <LazyGuestRoute>
+            <LazyRegisterStudentView />
+          </LazyGuestRoute>,
+        ),
+      },
+      {
+        path: "/admin/login",
+        element: withRouteSuspense(
+          <LazyGuestRoute>
+            <LazyPortalLoginView
+              config={{
+                portalName: "SaaS Super Admin Login",
+                badge: "Platform Admin",
+                subtitle: "Sign in with your global SaaS administrator credentials.",
+                expectedUserTypes: ["SAAS_ADMIN"],
+                accentClass: "bg-indigo-50 text-indigo-700",
+              }}
+            />
+          </LazyGuestRoute>,
+        ),
+      },
+      {
+        path: "/institute/login",
+        element: withRouteSuspense(
+          <LazyGuestRoute>
+            <LazyPortalLoginView
+              config={{
+                portalName: "Institute Owner Login",
+                badge: "Institute Portal",
+                subtitle: "Sign in to manage branches, roles, faculty, and institute settings.",
+                expectedUserTypes: ["INSTITUTE"],
+                accentClass: "bg-amber-50 text-amber-700",
+                allowBranchInput: true,
+              }}
+            />
+          </LazyGuestRoute>,
+        ),
+      },
+      {
+        path: "/faculty/login",
+        element: withRouteSuspense(
+          <LazyGuestRoute>
+            <LazyPortalLoginView
+              config={{
+                portalName: "Faculty Login",
+                badge: "Faculty Portal",
+                subtitle: "Sign in to your assigned institute branch(es).",
+                expectedUserTypes: ["FACULTY"],
+                accentClass: "bg-sky-50 text-sky-700",
+                allowBranchInput: true,
+              }}
+            />
+          </LazyGuestRoute>,
+        ),
+      },
+      {
+        path: "/student/login",
+        element: withRouteSuspense(
+          <LazyGuestRoute>
+            <LazyPortalLoginView
+              config={{
+                portalName: "Student Login",
+                badge: "Student Portal",
+                subtitle: "Sign in as an institute student or public learner.",
+                expectedUserTypes: ["STUDENT"],
+                accentClass: "bg-emerald-50 text-emerald-700",
+                showRegisterLink: true,
+              }}
+            />
+          </LazyGuestRoute>,
+        ),
+      },
+      {
+        path: "/dashboard",
+        element: withRouteSuspense(
+          <LazyProtectedRoute>
+            <LazyRolePermissionsDashboard />
+          </LazyProtectedRoute>,
+        ),
+      },
     ],
   },
 ]);
