@@ -90,8 +90,8 @@ swap=1GB
 # ---------- Create the distro in its own folder ----------
 $loc = Join-Path $env:LOCALAPPDATA "caelevate-wsl\$Name"
 New-Item -ItemType Directory -Force -Path $loc | Out-Null
-Write-Host "Installing Ubuntu as '$Name' (this downloads the image, so it takes a few minutes)..."
-& wsl.exe --install Ubuntu --name $Name --location $loc --no-launch
+Write-Host "Installing Ubuntu 26.04 as '$Name' (this downloads the image, so it takes a few minutes)..."
+& wsl.exe --install Ubuntu-26.04 --name $Name --location $loc --no-launch
 if ($LASTEXITCODE -ne 0) { throw "Could not create the distro. Your Windows files were not touched." }
 
 # ---------- First-time setup inside: user, systemd ----------

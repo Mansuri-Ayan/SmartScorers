@@ -39,3 +39,17 @@ Changes:
 
 -----------------------------------------------------------------------------------------------------------------------------------------
 
+git add -A 
+ git commit -m "chore(infra): pin Node 26/Ubuntu 26.04, guard DB password resets, and untrack setup.txt.txt
+
+Commit: 4
+Date: 25 December 2026
+Time: 10:05 AM IST (UTC+05:30)
+
+Changes:
+- Updated setup-t3micro.sh to only set PostgreSQL passwords when secret files are newly created (or FORCE_RESET_PASSWORDS=1) and verify Node 26 major version.
+- Aligned .github/workflows/ci.yml to Node 26 and pinned wsl-create.ps1 to Ubuntu-26.04.
+- Added setup.txt.txt to .gitignore and untracked it from Git while keeping it locally on disk."
+
+-----------------------------------------------------------------------------------------------------------------------------------------
+

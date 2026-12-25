@@ -31,6 +31,9 @@ packages/db/src/generated/
 # Graphify local knowledge graph & cache
 graphify-out/
 
+# Local scratch notes
+setup.txt.txt
+
 # Local dumps, backups & logs
 *.dump
 *.tar

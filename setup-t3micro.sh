@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sets up a t3.micro-sized Ubuntu 26.04 box: Node, PostgreSQL 18, Valkey, Caddy (tuned for 1 GB RAM).
+# Sets up a t3.micro-sized Ubuntu 26.04 box: Node 26, PostgreSQL 18, Valkey, Caddy (tuned for 1 GB RAM).
 # Works the same on WSL2 (local) and on a fresh EC2 instance. Safe to run more than once.
 # Usage:  sudo bash setup-t3micro.sh
 set -euo pipefail
@@ -13,31 +13,28 @@ export DEBIAN_FRONTEND=noninteractive
 MARK="# --- caelevate t3.micro tuning ---"
 NODE_MAJOR="${NODE_MAJOR:-26}"
 SECRETS_DIR="/etc/smartscorers"
+FORCE_RESET_PASSWORDS="${FORCE_RESET_PASSWORDS:-0}"
 IS_WSL=0
 grep -qi microsoft /proc/version 2>/dev/null && IS_WSL=1
 
 mkdir -p "$SECRETS_DIR"
 chmod 700 "$SECRETS_DIR"
 
-gen_secret_if_missing() {
-  local file="$1"
-  if [ ! -f "$file" ]; then
-    openssl rand -hex 24 > "$file"
-    chmod 600 "$file"
-  fi
-}
-
 echo "==> Updating packages"
 apt-get update -y
 apt-get install -y curl ca-certificates gnupg openssl
 
 # ---------- Node.js (pinned major) ----------
-if ! command -v node >/dev/null 2>&1; then
+CURRENT_NODE_MAJOR=""
+if command -v node >/dev/null 2>&1; then
+  CURRENT_NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || true)"
+fi
+if [ "$CURRENT_NODE_MAJOR" != "$NODE_MAJOR" ]; then
   echo "==> Installing Node.js ${NODE_MAJOR}.x"
   curl -fsSL "https://deb.nodesource.com/setup_${NODE_MAJOR}.x" | bash -
   apt-get install -y nodejs
 else
-  echo "==> Node already installed: $(node -v)"
+  echo "==> Node ${NODE_MAJOR}.x already installed: $(node -v)"
 fi
 
 # ---------- PostgreSQL ----------
@@ -57,14 +54,28 @@ EOF
 systemctl enable postgresql >/dev/null 2>&1 || true
 systemctl restart postgresql
 
-if [ -n "${PG_PASSWORD:-}" ]; then
-  printf '%s\n' "$PG_PASSWORD" > "$SECRETS_DIR/pg_postgres.pass"
-  chmod 600 "$SECRETS_DIR/pg_postgres.pass"
-else
-  gen_secret_if_missing "$SECRETS_DIR/pg_postgres.pass"
-fi
-gen_secret_if_missing "$SECRETS_DIR/pg_owner.pass"
-gen_secret_if_missing "$SECRETS_DIR/pg_app.pass"
+ensure_role_secret() {
+  local file="$1"
+  local explicit="${2:-}"
+  if [ -n "$explicit" ]; then
+    printf '%s\n' "$explicit" > "$file"
+    chmod 600 "$file"
+    return 0
+  fi
+  if [ ! -f "$file" ] || [ "$FORCE_RESET_PASSWORDS" = "1" ]; then
+    openssl rand -hex 24 > "$file"
+    chmod 600 "$file"
+    return 0
+  fi
+  return 1
+}
+
+UPDATE_ADMIN=0
+UPDATE_OWNER=0
+UPDATE_APP=0
+ensure_role_secret "$SECRETS_DIR/pg_postgres.pass" "${PG_PASSWORD:-}" && UPDATE_ADMIN=1 || true
+ensure_role_secret "$SECRETS_DIR/pg_owner.pass" && UPDATE_OWNER=1 || true
+ensure_role_secret "$SECRETS_DIR/pg_app.pass" && UPDATE_APP=1 || true
 
 PG_ADMIN_PW="$(tr -d '\r\n' < "$SECRETS_DIR/pg_postgres.pass")"
 PG_OWNER_PW="$(tr -d '\r\n' < "$SECRETS_DIR/pg_owner.pass")"
@@ -72,11 +83,7 @@ PG_APP_PW="$(tr -d '\r\n' < "$SECRETS_DIR/pg_app.pass")"
 
 (
   cd /tmp
-  runuser -u postgres -- psql -v ON_ERROR_STOP=1 \
-    -v admin_pw="$PG_ADMIN_PW" \
-    -v owner_pw="$PG_OWNER_PW" \
-    -v app_pw="$PG_APP_PW" <<'SQL'
-ALTER USER postgres WITH PASSWORD :'admin_pw';
+  runuser -u postgres -- psql -v ON_ERROR_STOP=1 <<'SQL'
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'smartscorers_owner') THEN
@@ -87,9 +94,23 @@ BEGIN
   END IF;
 END
 $$;
-ALTER ROLE smartscorers_owner WITH PASSWORD :'owner_pw';
-ALTER ROLE smartscorers_app WITH PASSWORD :'app_pw';
 SQL
+
+  if [ "$UPDATE_ADMIN" -eq 1 ]; then
+    runuser -u postgres -- psql -v ON_ERROR_STOP=1 -v pw="$PG_ADMIN_PW" <<'SQL'
+ALTER USER postgres WITH PASSWORD :'pw';
+SQL
+  fi
+  if [ "$UPDATE_OWNER" -eq 1 ]; then
+    runuser -u postgres -- psql -v ON_ERROR_STOP=1 -v pw="$PG_OWNER_PW" <<'SQL'
+ALTER ROLE smartscorers_owner WITH PASSWORD :'pw';
+SQL
+  fi
+  if [ "$UPDATE_APP" -eq 1 ]; then
+    runuser -u postgres -- psql -v ON_ERROR_STOP=1 -v pw="$PG_APP_PW" <<'SQL'
+ALTER ROLE smartscorers_app WITH PASSWORD :'pw';
+SQL
+  fi
 
   if ! runuser -u postgres -- psql -tAc "SELECT 1 FROM pg_database WHERE datname = 'smartscorers'" | grep -q 1; then
     runuser -u postgres -- psql -v ON_ERROR_STOP=1 -c "CREATE DATABASE smartscorers OWNER smartscorers_owner;"
@@ -104,7 +125,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE smartscorers_owner IN SCHEMA public
   GRANT USAGE, SELECT ON SEQUENCES TO smartscorers_app;
 SQL
 )
-echo "    PostgreSQL secrets saved under $SECRETS_DIR/pg_*.pass"
+echo "    PostgreSQL secrets stored under $SECRETS_DIR/pg_*.pass"
 
 # ---------- Valkey ----------
 echo "==> Installing Valkey"
@@ -116,7 +137,10 @@ if apt-cache show valkey >/dev/null 2>&1; then
     cp /etc/caelevate/valkey.pass "$VALKEY_PASS_FILE"
     chmod 600 "$VALKEY_PASS_FILE"
   fi
-  gen_secret_if_missing "$VALKEY_PASS_FILE"
+  if [ ! -f "$VALKEY_PASS_FILE" ]; then
+    openssl rand -hex 24 > "$VALKEY_PASS_FILE"
+    chmod 600 "$VALKEY_PASS_FILE"
+  fi
   if [ -f "$VCONF" ] && ! grep -q "$MARK" "$VCONF"; then
     {
       echo "$MARK"
