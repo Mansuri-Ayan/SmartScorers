@@ -11,7 +11,7 @@
     "dev:api": "pnpm --filter @smartscorers/api dev",
     "build": "pnpm -r --if-present build",
     "typecheck": "pnpm -r --if-present typecheck",
-    "lint": "eslint -c packages/config/eslint.config.mjs .",
+    "lint": "eslint -c packages/config/eslint.config.mjs --max-warnings=0 .",
     "format": "prettier --config packages/config/prettier.config.mjs --write .",
     "format:check": "prettier --config packages/config/prettier.config.mjs --check .",
     "prepare": "node -e \"if (require('fs').existsSync('.git')) require('child_process').execSync('husky', { stdio: 'inherit' })\""

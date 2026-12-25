@@ -25,3 +25,17 @@ Changes:
 
 -----------------------------------------------------------------------------------------------------------------------------------------
 
+git add -A 
+
+git commit -m "fix(ci): pass --max-warnings=0 inside root lint script
+
+Commit: 3
+Date: 25 December 2026
+Time: 09:44 AM IST (UTC+05:30)
+
+Changes:
+- Moved --max-warnings=0 into the root lint script in SmartScorers/package.json so pnpm does not forward a literal '--' to ESLint.
+- Updated .github/workflows/ci.yml to run pnpm lint."
+
+-----------------------------------------------------------------------------------------------------------------------------------------
+
