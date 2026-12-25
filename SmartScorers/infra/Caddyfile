@@ -1,16 +1,51 @@
-# Caddy reverse proxy for SmartScorers API (EC2 / t3.micro).
-# Replace api.example.com with your domain before enabling in production.
+# Caddy reverse proxy + static frontend for SmartScorers.
+#
+# Local / Cloudflare Quick Tunnel:
+#   SITE_ADDRESS=:80 WEB_ROOT=/path/to/apps/web/dist caddy run --config infra/Caddyfile
+#
+# Production domain (automatic Let's Encrypt HTTPS):
+#   SITE_ADDRESS=app.smartscorers.in WEB_ROOT=/var/www/smartscorers/dist caddy run --config infra/Caddyfile
 
-api.example.com {
+{$SITE_ADDRESS::80} {
 	encode zstd gzip
 
 	# Block dotfiles and hidden paths
 	@dotfiles path_regexp ^/\.
 	respond @dotfiles 404
 
-	# Proxy API, health, SSE, and Socket.IO to the systemd-managed Node server
-	reverse_proxy 127.0.0.1:5000 {
-		header_up X-Real-IP {remote_host}
-		header_up X-Forwarded-Proto {scheme}
+	# Global security headers (API also applies helmet; Caddy ensures static assets get them too)
+	header {
+		-Server
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "camera=(self), microphone=(), geolocation=()"
+	}
+
+	# Handler 1: Backend API, health checks, SSE, and Socket.IO
+	@backend path /api/* /health /socket.io/*
+	handle @backend {
+		reverse_proxy 127.0.0.1:5000 {
+			header_up X-Real-IP {remote_host}
+			flush_interval -1
+		}
+	}
+
+	# Handler 2: Built React/Vite SPA static assets
+	handle {
+		root * {$WEB_ROOT:/var/www/smartscorers/dist}
+
+		# Frontend CSP (only on static/SPA responses so API JSON responses keep helmet CSP)
+		header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https: wss:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+
+		# Long cache for content-hashed Vite assets; never cache index.html
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+
+		@html not path /assets/*
+		header @html Cache-Control "no-cache"
+
+		try_files {path} /index.html
+		file_server
 	}
 }

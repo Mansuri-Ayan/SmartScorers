@@ -14,7 +14,7 @@
     "lint": "eslint -c packages/config/eslint.config.mjs .",
     "format": "prettier --config packages/config/prettier.config.mjs --write .",
     "format:check": "prettier --config packages/config/prettier.config.mjs --check .",
-    "prepare": "husky"
+    "prepare": "node -e \"if (require('fs').existsSync('.git')) require('child_process').execSync('husky', { stdio: 'inherit' })\""
   },
   "devDependencies": {
     "@smartscorers/config": "workspace:*",

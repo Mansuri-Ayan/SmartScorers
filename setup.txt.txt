@@ -1,13 +1,13 @@
-powershell -NoProfile -Command "Get-ChildItem . | Unblock-File"
-powershell -NoProfile -ExecutionPolicy Bypass -File .\wsl-create.ps1
+  powershell -NoProfile -Command "Get-ChildItem . | Unblock-File"
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\wsl-create.ps1
 
 
 
 
 
 
-powershell -NoProfile -ExecutionPolicy Bypass -File .\wsl-create.ps1 -Yes
-powershell -NoProfile -ExecutionPolicy Bypass -File .\wsl-destroy.ps1 -SkipBackup
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\wsl-create.ps1 -Yes
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\wsl-destroy.ps1 -SkipBackup
 
 
 
@@ -18,155 +18,351 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\wsl-destroy.ps1 -SkipBacku
 
 
 
-Here are the commands. Run them in any PowerShell or Command Prompt window.
+  Here are the commands. Run them in any PowerShell or Command Prompt window.
 
-**Start and enter the box**
+  **Start and enter the box**
+  ```
+  wsl -d caelevate-t3
+  ```
+  This boots the box if it's stopped and opens a shell as the `dev` user. PostgreSQL and Valkey start automatically, because systemd is on. Type `exit` to leave the shell.
+
+  **Stop it**
+  - Stop only this box: `wsl --terminate caelevate-t3`
+  - Stop all of WSL and free the memory: `wsl --shutdown`
+
+  **Check whether it's running**
+  ```
+  wsl --list --verbose
+  ```
+  The state column shows Running or Stopped.
+
+  **Run one command without entering**
+  ```
+  wsl -d caelevate-t3 -- bash -c "systemctl is-active postgresql"
+  ```
+
+  **Check the services from inside the box**
+  ```
+  systemctl status valkey
+  ```
+  If the Valkey one isn't found, try `valkey-server` instead.
+
+  **Keeping it running in the background:** WSL shuts the box down after you close every window and it sits idle, so its services stop too. If you want the database and API to stay up while you work in your IDE, leave a window open, or run this in a minimized one:
+  ```
+  wsl -d caelevate-t3 --exec sleep infinity
+  ```
+
+  You can use `wsl --shutdown` as your end-of-day switch. Everything stored inside the box is kept, and it only frees the RAM.
+
+  Did the destroy and create steps run? Send me the output when you have it.
+
+
+  Here is everything grouped by where you type it. All Postgres and Valkey commands run **inside the box** (`wsl -d caelevate-t3`), where your `dev` user has `sudo`.
+
+  ## 1. WSL commands (Windows, cmd or PowerShell)
+
+  ```
+  wsl --list --verbose                      # what exists, and Running or Stopped
+  wsl --list --online                       # distros available to install
+  wsl -d caelevate-t3                       # start the box and open a shell
+  wsl -d caelevate-t3 -u root               # same, as root
+  wsl -d caelevate-t3 --exec <command>      # run one command without entering
+  wsl --terminate caelevate-t3              # stop just this box
+  wsl --shutdown                            # stop all WSL and free the RAM
+  wsl --status                              # WSL settings and version info
+  wsl --version                             # WSL version numbers
+  wsl --update                              # update WSL itself
+  wsl --export caelevate-t3 D:\wsl-backups\clean.tar            # backup the whole box
+  wsl --import caelevate-t3 <install-folder> <backup.tar>       # restore a backup
+  .\wsl-create.ps1 -Yes                     # build the box
+  .\wsl-destroy.ps1                         # remove it (add -SkipBackup to skip the backup)
+  ```
+
+  Inside the box, `exit` leaves the shell. To see the box's files in Windows Explorer, open `\\wsl.localhost\caelevate-t3`, or type `explorer.exe .` inside the box. Don't use `wsl --unregister` yourself. Use `wsl-destroy.ps1`, which backs up and restores your settings.
+
+  ## 2. Services and health (inside the box)
+
+  ```
+  systemctl is-active postgresql valkey
+  sudo systemctl status postgresql          # also: valkey
+  sudo systemctl start|stop|restart postgresql
+  sudo systemctl reload postgresql          # re-read config without dropping connections
+  sudo systemctl enable|disable postgresql  # start at box boot, or not
+  sudo journalctl -u valkey -n 50 --no-pager
+  sudo tail -f /var/log/postgresql/postgresql-18-main.log
+  free -m                                   # memory
+  nproc                                     # CPUs
+  df -h                                     # disk
+  ps aux --sort=-%mem | head                # biggest memory users
+  ```
+
+  ## 3. PostgreSQL
+
+  **First-time setup (once):**
+  ```
+  sudo -u postgres psql -c "CREATE ROLE caelevate_app LOGIN PASSWORD 'YOUR_PASSWORD';"
+  sudo -u postgres psql -c "CREATE DATABASE caelevate OWNER caelevate_app;"
+  ```
+
+  **Connect:**
+  ```
+  sudo -u postgres psql                                      # admin shell
+  psql -h 127.0.0.1 -U caelevate_app -d caelevate            # as the app user
+  ```
+  App connection string: `postgresql://caelevate_app:PASSWORD@127.0.0.1:5432/caelevate`
+
+  **Inside psql:**
+  ```
+  \l              list databases            \c caelevate    switch database
+  \dt             list tables               \d tablename    describe a table
+  \du             list roles                \dn             list schemas
+  \x              toggle expanded output    \timing         show query time
+  \i file.sql     run a file                \q              quit
+  ```
+
+  **Checks and settings:**
+  ```
+  select version();
+  show shared_buffers;   show max_connections;   show config_file;
+  select count(*) from pg_stat_activity;                      -- open connections
+  select pg_size_pretty(pg_database_size('caelevate'));       -- database size
+  select pg_reload_conf();                                    -- reload config
+  ```
+  Config files are `/etc/postgresql/18/main/postgresql.conf`, `conf.d/99-t3micro.conf` (our tuning) and `pg_hba.conf`.
+
+  **Backup and restore:**
+  ```
+  pg_dump -h 127.0.0.1 -U caelevate_app -Fc caelevate > caelevate.dump
+  pg_restore -h 127.0.0.1 -U caelevate_app -d caelevate --clean --if-exists caelevate.dump
+  pg_dump -h 127.0.0.1 -U caelevate_app caelevate > caelevate.sql    # plain SQL version
+  psql -h 127.0.0.1 -U caelevate_app -d caelevate -f caelevate.sql
+  ```
+
+  **Admin:**
+  ```
+  ALTER ROLE caelevate_app PASSWORD 'new-password';
+  DROP DATABASE caelevate;       -- deletes everything in it, be careful
+  ```
+  Later, for row-level security, we'll use two roles: one that owns the tables and runs migrations, and a limited one the app uses at runtime. I'll set that up in the schema step.
+
+  ## 4. Valkey
+
+  **Connect:**
+  ```
+  valkey-cli -a "$(sudo cat /etc/caelevate/valkey.pass)" --no-auth-warning
+  ```
+  The commands below can be typed inside that shell, or added after the line above for one-off use.
+
+  ```
+  ping                                  # expect PONG
+  info memory       info clients       info stats
+  dbsize                                # number of keys
+  config get maxmemory                  # expect 134217728
+  config get maxmemory-policy           # expect allkeys-lru
+  set key value     get key     del key
+  expire key 60     ttl key     type key
+  zadd board 100 ayan     zrevrange board 0 9 withscores     # leaderboard example
+  client list       slowlog get
+  flushdb                               # deletes all keys, be careful
+  ```
+  List keys safely from outside the shell with `valkey-cli ... --scan --pattern 't:*'`. Avoid `keys *` and `monitor` on anything busy.
+
+  **Config:** the file is `/etc/valkey/valkey.conf`, and changes need `sudo systemctl restart valkey`. Settings changed with `config set` last only until the next restart. The password is in `/etc/caelevate/valkey.pass`, so don't paste it into chats or commit it to Git.
+
+  I can turn this into a cheat sheet you keep in `docs/`, if you want it saved as a file. And send the Valkey results from earlier when you have them.
+
+  ---
+
+  ## 5. SmartScorers Project Setup & Run Steps (inside `caelevate-t3`)
+
+  All project commands run inside `wsl -d caelevate-t3` from:
+  `/mnt/d/Dev/projects/learning/Trying_Something_new/SmartScorers`
+
+  ### First-time database & environment setup
+  1. Start services (auto-started by systemd):
+    ```
+    systemctl is-active postgresql valkey
+    ```
+  2. Create `smartscorers` database and roles (`smartscorers_owner` for migrations, non-superuser `smartscorers_app` for runtime RLS enforcement):
+    ```
+    sudo -u postgres psql -c "CREATE ROLE smartscorers_owner LOGIN PASSWORD 'YOUR_OWNER_PASS' NOSUPERUSER NOCREATEDB NOCREATEROLE;"
+    sudo -u postgres psql -c "CREATE ROLE smartscorers_app LOGIN PASSWORD 'YOUR_APP_PASS' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;"
+    sudo -u postgres psql -c "CREATE DATABASE smartscorers OWNER smartscorers_owner;"
+    ```
+  3. Copy `.env.example` to `.env` in `SmartScorers/.env` and fill in `DATABASE_URL` (`smartscorers_app`), `DIRECT_DATABASE_URL` (`smartscorers_owner`), `VALKEY_PASSWORD` (from `sudo cat /etc/caelevate/valkey.pass`), and `VITE_API_URL=/api/v1`.
+  4. Install dependencies, generate Prisma 7 client, and build:
+    ```
+    pnpm install
+    pnpm --filter @smartscorers/db generate
+    pnpm typecheck
+    pnpm build
+    ```
+
+  ### Step 0 — Start `caelevate-t3` (Windows PowerShell)
+  - Enter the box (boots it and starts `postgresql`, `valkey`, `smartscorers-api`, and `caddy` if enabled):
+    ```
+    wsl -d caelevate-t3
+    ```
+  - Or keep it running in the background while editing in Windows:
+    ```
+    wsl -d caelevate-t3 --exec sleep infinity
+    ```
+  - Verify base services inside `caelevate-t3`:
+    ```
+    systemctl is-active postgresql valkey
+    ```
+
+  ### Option A — Development mode (hot reload for Backend + Frontend)
+  *(Stop `caddy` / `smartscorers-api` first if running on `:5000` so ports do not collide: `sudo systemctl stop smartscorers-api`.)*
+
+  Open two `wsl -d caelevate-t3` terminals in `/mnt/d/Dev/projects/learning/Trying_Something_new/SmartScorers`:
+  - **Terminal 1 (Start Backend API on `:5000`):**
+    ```
+    cd /mnt/d/Dev/projects/learning/Trying_Something_new/SmartScorers
+    pnpm dev:api
+    ```
+  - **Terminal 2 (Start Frontend Web on `:5173`, proxies `/api` and `/health` to `:5000`):**
+    ```
+    cd /mnt/d/Dev/projects/learning/Trying_Something_new/SmartScorers
+    pnpm dev:web -- --host
+    ```
+  - Open `http://localhost:5173` in your Windows browser.
+
+  ### Option B — Production-ready mode (Caddy + systemd + optional HTTPS Quick Tunnel)
+  `caddy` (`infra/Caddyfile`) uses two route handlers on `{$SITE_ADDRESS::80}`:
+  - Handler 1 (`/api/*`, `/health`, `/socket.io/*`) → `reverse_proxy 127.0.0.1:5000` (with `flush_interval -1`)
+  - Handler 2 (`/*`) → static `apps/web/dist` (`try_files {path} /index.html`, immutable `/assets/*` cache, `no-cache` HTML, frontend CSP)
+
+  1. Rebuild after code changes (inside `SmartScorers/`):
+    ```
+    cd /mnt/d/Dev/projects/learning/Trying_Something_new/SmartScorers
+    pnpm build
+    ```
+  2. Start or restart both **Backend** (`smartscorers-api` running in `NODE_ENV=production`) and **Frontend/Proxy** (`caddy`):
+    ```
+    sudo systemctl restart smartscorers-api caddy
+    systemctl is-active postgresql valkey smartscorers-api caddy
+    ```
+  3. Open locally from Windows or WSL:
+    - Frontend: `http://localhost`
+    - API health: `http://localhost/api/v1/health`
+  4. Expose both frontend and backend over real HTTPS using Cloudflare Quick Tunnel:
+    ```
+    cloudflared tunnel --no-autoupdate --url http://127.0.0.1:80
+    ```
+    Open the printed `https://*.trycloudflare.com` URL in any browser or phone.
+  5. Useful logs:
+    ```
+    sudo journalctl -u smartscorers-api -n 50 --no-pager
+    sudo journalctl -u caddy -n 50 --no-pager
+    ```
+
+  ### Stop Services & `caelevate-t3`
+  - Stop Quick Tunnel / dev servers: press `Ctrl+C` in their terminal.
+  - Stop production services inside `caelevate-t3`: `sudo systemctl stop smartscorers-api caddy`
+  - Stop `caelevate-t3` completely from Windows PowerShell: `wsl --terminate caelevate-t3` (or `wsl --shutdown` for all WSL).
+
+  ---
+
+  ## 6. Backend Instance Sizing (`t3.micro` vs Scaling Up)
+
+  - **Optimal on `t3.micro` (1 GiB RAM, 2 burstable vCPU): 1 backend instance.**
+    - With 1 API instance (`--max-old-space-size=256`, `MemoryMax=400M`), PostgreSQL (`128MB` buffers), Valkey (`128MB`), and Caddy (`~15MB`), total memory stays around **486 MB / 899 MB** (~412 MB headroom).
+    - Running 2 Node instances on 1 GiB RAM doubles Node's memory footprint (risking swap/OOM under load), shares the same 2 burstable vCPUs with PostgreSQL/Valkey/Caddy, and breaks in-memory `express-rate-limit` counters and Socket.IO rooms unless moved to Valkey adapters.
+  - **When 2+ instances make sense:** Upgrade to at least **2–4 GiB RAM** (`t3.small` / `t3.medium`), move rate limiting (`rate-limit` Valkey store) and Socket.IO (`@socket.io/redis-adapter` on Valkey) out of process memory, and add multiple upstreams in `Caddyfile`.
+
+
+
+
+  Since `postgresql`, `valkey`, `smartscorers-api`, and `caddy` are already managed by `systemd` (no extra `pm2` daemon eating RAM on the 1 GiB box), you can start the entire Option B stack with **one single command** after entering `wsl -d caelevate-t3`:
+
+  ### 1. Single Command Inside `wsl -d caelevate-t3`
+  *(Starts/restarts backend + Caddy and opens the HTTPS Quick Tunnel):*
+  ```bash
+  sudo systemctl start postgresql valkey && sudo systemctl restart smartscorers-api caddy && cloudflared tunnel --no-autoupdate --url http://127.0.0.1:80
+  ```
+
+  ### 2. Same Command With a Fresh Rebuild First (after editing code)
+  ```bash
+  cd /mnt/d/Dev/projects/learning/Trying_Something_new/SmartScorers && pnpm build && sudo systemctl restart smartscorers-api caddy && cloudflared tunnel --no-autoupdate --url http://127.0.0.1:80
+  ```
+
+  ### 3. One-Shot From Windows PowerShell (launches `caelevate-t3` + everything in one command)
+  ```powershell
+  wsl -d caelevate-t3 --exec bash -lc "sudo systemctl restart smartscorers-api caddy && cloudflared tunnel --no-autoupdate --url http://127.0.0.1:80"
+  ```
+
+  *(If you still want a `pm2` `ecosystem.config.cjs` or a shortcut script like `infra/start-prod.sh` / `pnpm prod` instead of `systemd`, let me know and I'll add it.)*
+
+
+  Ran check running cloudflared process and quicktunnel endpoint in caelevate-t3
+  Ran verify live HTTPS quick tunnel URL
+
+  Your tunnel is already running — `cloudflared` prints the URL box at startup and then scrolls it off the top with precheck logs.
+
+  ### Your Live HTTPS URL Right Now (Verified Working)
+  - **Frontend:** https://tuition-ultimately-kissing-bronze.trycloudflare.com
+  - **API Health:** https://tuition-ultimately-kissing-bronze.trycloudflare.com/api/v1/health
+
+  ---
+
+  ### How to Check the Active Tunnel URL Anytime
+  Run either of these from a second terminal while `cloudflared` is running:
+
+  - **Inside `caelevate-t3`:**
+    ```bash
+    curl -s http://127.0.0.1:20241/quicktunnel
+    ```
+  - **From Windows PowerShell:**
+    ```powershell
+    curl.exe -s http://localhost:20241/quicktunnel
+    ```
+    *(Or open `http://localhost:20241/quicktunnel` in your browser.)*
+
+  *(Tip: you can also start `cloudflared` with `cloudflared tunnel --no-autoupdate --url http://127.0.0.1:80 2>&1 | grep --line-buffered trycloudflare.com` if you only want the URL line printed — though checking `:20241/quicktunnel` keeps all tunnel logs intact.)*
+
+
+
+  Ran check smartscorers-api journalctl logs in caelevate-t3
+
+  The request logs **are** being recorded — they just go to `systemd`'s journal instead of the `cloudflared` terminal:
+
+  1. **API requests (`/api/*`, `/health`):** `smartscorers-api` runs as a `systemd` service, so its Pino JSON request logs (`requestId`, `method`, `path`, `statusCode`, `durationMs`) go to `journald`. I checked `journalctl` and all your recent `GET /api/v1/health` requests are there.
+  2. **`cloudflared` terminal:** Only prints tunnel connectivity events by default, not individual HTTP requests.
+  3. **Static files (`/`, `/assets/*`):** Served directly by Caddy (`caddy.service`), and [Caddyfile](file:///d:/Dev/projects/learning/Trying_Something_new/SmartScorers/infra/Caddyfile) currently has no access `log` block enabled.
+
+  ### Watch API Request Logs Live
+  In a second `wsl -d caelevate-t3` terminal:
+  ```bash
+  sudo journalctl -u smartscorers-api -f --no-pager
+  ```
+
+  *(If you also want Caddy to log every static `/` and `/assets/*` request, add `log` inside the site block in [Caddyfile](file:///d:/Dev/projects/learning/Trying_Something_new/SmartScorers/infra/Caddyfile) and watch with `sudo journalctl -u caddy -f`.)*
+
+
+  Here are the three levels of stopping what `deploy.sh` / Funnel started:
+
+### 1. Hide Only the Public HTTPS URL (keep working locally at `http://localhost`)
+Inside `wsl -d caelevate-t3`:
+```bash
+sudo tailscale funnel --https=443 off
 ```
-wsl -d caelevate-t3
-```
-This boots the box if it's stopped and opens a shell as the `dev` user. PostgreSQL and Valkey start automatically, because systemd is on. Type `exit` to leave the shell.
+*(Turns off `https://smartscorers.tailb7d871.ts.net/` immediately. Re-enable anytime with `sudo tailscale funnel --bg 80`.)*
 
-**Stop it**
-- Stop only this box: `wsl --terminate caelevate-t3`
-- Stop all of WSL and free the memory: `wsl --shutdown`
+---
 
-**Check whether it's running**
+### 2. Stop the Backend & Frontend Services (Caddy + API)
+Inside `wsl -d caelevate-t3`:
+```bash
+sudo systemctl stop smartscorers-api caddy
 ```
-wsl --list --verbose
-```
-The state column shows Running or Stopped.
+*(If you also want to prevent them from auto-starting when `caelevate-t3` boots: `sudo systemctl disable smartscorers-api caddy`.)*
 
-**Run one command without entering**
-```
-wsl -d caelevate-t3 -- bash -c "systemctl is-active postgresql"
-```
+---
 
-**Check the services from inside the box**
+### 3. Stop Everything & Free All RAM
+From Windows PowerShell:
+```powershell
+wsl --terminate caelevate-t3
 ```
-systemctl status valkey
-```
-If the Valkey one isn't found, try `valkey-server` instead.
-
-**Keeping it running in the background:** WSL shuts the box down after you close every window and it sits idle, so its services stop too. If you want the database and API to stay up while you work in your IDE, leave a window open, or run this in a minimized one:
-```
-wsl -d caelevate-t3 --exec sleep infinity
-```
-
-You can use `wsl --shutdown` as your end-of-day switch. Everything stored inside the box is kept, and it only frees the RAM.
-
-Did the destroy and create steps run? Send me the output when you have it.
-
-
-Here is everything grouped by where you type it. All Postgres and Valkey commands run **inside the box** (`wsl -d caelevate-t3`), where your `dev` user has `sudo`.
-
-## 1. WSL commands (Windows, cmd or PowerShell)
-
-```
-wsl --list --verbose                      # what exists, and Running or Stopped
-wsl --list --online                       # distros available to install
-wsl -d caelevate-t3                       # start the box and open a shell
-wsl -d caelevate-t3 -u root               # same, as root
-wsl -d caelevate-t3 --exec <command>      # run one command without entering
-wsl --terminate caelevate-t3              # stop just this box
-wsl --shutdown                            # stop all WSL and free the RAM
-wsl --status                              # WSL settings and version info
-wsl --version                             # WSL version numbers
-wsl --update                              # update WSL itself
-wsl --export caelevate-t3 D:\wsl-backups\clean.tar            # backup the whole box
-wsl --import caelevate-t3 <install-folder> <backup.tar>       # restore a backup
-.\wsl-create.ps1 -Yes                     # build the box
-.\wsl-destroy.ps1                         # remove it (add -SkipBackup to skip the backup)
-```
-
-Inside the box, `exit` leaves the shell. To see the box's files in Windows Explorer, open `\\wsl.localhost\caelevate-t3`, or type `explorer.exe .` inside the box. Don't use `wsl --unregister` yourself. Use `wsl-destroy.ps1`, which backs up and restores your settings.
-
-## 2. Services and health (inside the box)
-
-```
-systemctl is-active postgresql valkey
-sudo systemctl status postgresql          # also: valkey
-sudo systemctl start|stop|restart postgresql
-sudo systemctl reload postgresql          # re-read config without dropping connections
-sudo systemctl enable|disable postgresql  # start at box boot, or not
-sudo journalctl -u valkey -n 50 --no-pager
-sudo tail -f /var/log/postgresql/postgresql-18-main.log
-free -m                                   # memory
-nproc                                     # CPUs
-df -h                                     # disk
-ps aux --sort=-%mem | head                # biggest memory users
-```
-
-## 3. PostgreSQL
-
-**First-time setup (once):**
-```
-sudo -u postgres psql -c "CREATE ROLE caelevate_app LOGIN PASSWORD 'Ayan_2004';"
-sudo -u postgres psql -c "CREATE DATABASE caelevate OWNER caelevate_app;"
-```
-
-**Connect:**
-```
-sudo -u postgres psql                                      # admin shell
-psql -h 127.0.0.1 -U caelevate_app -d caelevate            # as the app user
-```
-App connection string: `postgresql://caelevate_app:PASSWORD@127.0.0.1:5432/caelevate`
-
-**Inside psql:**
-```
-\l              list databases            \c caelevate    switch database
-\dt             list tables               \d tablename    describe a table
-\du             list roles                \dn             list schemas
-\x              toggle expanded output    \timing         show query time
-\i file.sql     run a file                \q              quit
-```
-
-**Checks and settings:**
-```
-select version();
-show shared_buffers;   show max_connections;   show config_file;
-select count(*) from pg_stat_activity;                      -- open connections
-select pg_size_pretty(pg_database_size('caelevate'));       -- database size
-select pg_reload_conf();                                    -- reload config
-```
-Config files are `/etc/postgresql/18/main/postgresql.conf`, `conf.d/99-t3micro.conf` (our tuning) and `pg_hba.conf`.
-
-**Backup and restore:**
-```
-pg_dump -h 127.0.0.1 -U caelevate_app -Fc caelevate > caelevate.dump
-pg_restore -h 127.0.0.1 -U caelevate_app -d caelevate --clean --if-exists caelevate.dump
-pg_dump -h 127.0.0.1 -U caelevate_app caelevate > caelevate.sql    # plain SQL version
-psql -h 127.0.0.1 -U caelevate_app -d caelevate -f caelevate.sql
-```
-
-**Admin:**
-```
-ALTER ROLE caelevate_app PASSWORD 'new-password';
-DROP DATABASE caelevate;       -- deletes everything in it, be careful
-```
-Later, for row-level security, we'll use two roles: one that owns the tables and runs migrations, and a limited one the app uses at runtime. I'll set that up in the schema step.
-
-## 4. Valkey
-
-**Connect:**
-```
-valkey-cli -a "$(sudo cat /etc/caelevate/valkey.pass)" --no-auth-warning
-```
-The commands below can be typed inside that shell, or added after the line above for one-off use.
-
-```
-ping                                  # expect PONG
-info memory       info clients       info stats
-dbsize                                # number of keys
-config get maxmemory                  # expect 134217728
-config get maxmemory-policy           # expect allkeys-lru
-set key value     get key     del key
-expire key 60     ttl key     type key
-zadd board 100 ayan     zrevrange board 0 9 withscores     # leaderboard example
-client list       slowlog get
-flushdb                               # deletes all keys, be careful
-```
-List keys safely from outside the shell with `valkey-cli ... --scan --pattern 't:*'`. Avoid `keys *` and `monitor` on anything busy.
-
-**Config:** the file is `/etc/valkey/valkey.conf`, and changes need `sudo systemctl restart valkey`. Settings changed with `config set` last only until the next restart. The password is in `/etc/caelevate/valkey.pass`, so don't paste it into chats or commit it to Git.
-
-I can turn this into a cheat sheet you keep in `docs/`, if you want it saved as a file. And send the Valkey results from earlier when you have them.
+*(Or `wsl --shutdown` to stop WSL completely.)*

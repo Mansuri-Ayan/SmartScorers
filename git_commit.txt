@@ -1,4 +1,4 @@
-git commit hard -am "feat: initialize project scaffolding
+git add -A && git commit -m "feat: initialize project scaffolding
 
 Commit: 1
 Date: 24 December 2026
@@ -9,3 +9,19 @@ Changes:
 - Set up the project scaffolding and foundational configuration."
 
 -----------------------------------------------------------------------------------------------------------------------------------------
+
+git add -A && git commit -m "feat: configure db/valkey health, caddy setup, and landing page
+
+Commit: 2
+Date: 25 December 2026
+Time: 12:49 AM IST (UTC+05:30)
+
+Changes:
+- Configured PostgreSQL (Prisma 7) and Valkey (ioredis) connections with startup retry and graceful shutdown.
+- Implemented Express 5 core middlewares, error handling, and GET /health + GET /api/v1/health endpoints.
+- Added SmartScorers home landing page (/), AppShell navigation, and /status diagnostics view in apps/web.
+- Hardened infra/Caddyfile (two handlers, CSP, cache headers), deploy.sh, and UFW rules in setup-t3micro.sh.
+- Documented Dev (Option A), Production (Option B), and instance sizing steps in setup.txt.txt."
+
+-----------------------------------------------------------------------------------------------------------------------------------------
+
